@@ -42,9 +42,9 @@ export default function App() {
       <div className="masthead-in">
         <div className="ins-top">
           <Logo size={34} />
-          <p className="masthead-name">
+          <h1 className="masthead-name">
             Wetter<b>2000</b>
-          </p>
+          </h1>
           <p className="masthead-claim">Föhnomenal genial.</p>
           <button
             type="button"
@@ -85,7 +85,9 @@ export default function App() {
         </div>
       </div>
     </section>
+    {/* Phone: one column (the two .col wrappers are transparent). From 900 px: two columns. */}
     <div className="app">
+      <div className="col col-main">
       <Commute radar={radar.data} onRoute={setRoute} open={commute} onClose={() => setCommute(false)} />
       {gw && <GrowelaPanel pressure={pressure} foehn={w.foehn.data} />}
       {more && <NowMore current={w.current.data} ecmwf={w.ecmwf.data} />}
@@ -98,7 +100,9 @@ export default function App() {
       />
 
       <Radar data={radar.data} error={radar.error} route={route} />
+      </div>
 
+      <div className="col col-side">
       <Trend14 data={trend} ecmwf={w.ecmwf.data} />
 
       {errors.length > 0 && (
@@ -108,6 +112,7 @@ export default function App() {
       )}
 
       <Days ecmwf={w.ecmwf.data} hires={w.hires.data} eps={w.eps.data} pressure={pressure} foehn={w.foehn.data} euEps={w.euEps.data} aifs={w.aifs.data} />
+      </div>
 
       <About
         updatedAt={w.updatedAt}

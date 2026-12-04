@@ -122,6 +122,14 @@ export function Radar({ data, error, route }: { data: RadarData | null; error: s
 
   return (
     <div className="radar">
+      {/* Overview: ±15 km wide, ±12 km high (just beyond the 10 km ring) to save height. */}
+      <button type="button" className="radar-frame wide" onClick={() => setLarge(true)} aria-label="Radar groß anzeigen">
+        <RadarCanvas data={data} t={t} extent={15} extentY={12} route={route} label="Regenradar München" />
+        {!data && <span className="radar-loading">Radar wird geladen …</span>}
+      </button>
+      {controls}
+
+      {/* Sentence and the next 60 minutes below the map, so the map itself starts higher. */}
       {data && (
         <div className="rainline">
           <p className="rain-sentence">{nowcastSentence(data)}</p>
@@ -145,12 +153,6 @@ export function Radar({ data, error, route }: { data: RadarData | null; error: s
         </div>
       )}
 
-      {/* Overview: ±15 km wide, ±12 km high (just beyond the 10 km ring) to save height. */}
-      <button type="button" className="radar-frame wide" onClick={() => setLarge(true)} aria-label="Radar groß anzeigen">
-        <RadarCanvas data={data} t={t} extent={15} extentY={12} route={route} label="Regenradar München" />
-        {!data && <span className="radar-loading">Radar wird geladen …</span>}
-      </button>
-      {controls}
 
       <dialog ref={dialog} className="radar-dialog" onClose={() => setLarge(false)} aria-label="Regenradar groß">
         <div className="dialog-head">

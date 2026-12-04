@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { drawOver, drawUnder, type MapColors, type View } from '../lib/basemap';
+import { basemapNow, drawOver, drawUnder, loadBasemap, type MapColors, type View } from '../lib/basemap';
 import type { Km } from '../lib/geo';
 import { kmToGrid, LUT_STEPS, RAIN_LUT, smooth, type RadarData } from '../lib/radar';
 import { useThemeColors } from '../lib/useThemeColors';
@@ -42,6 +42,10 @@ export function RadarCanvas({ data, t, extent, extentY = extent, center, label, 
   const ref = useRef<HTMLCanvasElement>(null);
   const theme = useThemeColors();
   const [size, setSize] = useState(0);
+  const [map, setMap] = useState(basemapNow);
+  useEffect(() => {
+    if (!map) loadBasemap().then(setMap).catch(() => undefined);
+  }, [map]);
   const cx = center?.[0] ?? 0;
   const cy = center?.[1] ?? 0;
 
@@ -82,10 +86,10 @@ export function RadarCanvas({ data, t, extent, extentY = extent, center, label, 
     const o = over.getContext('2d')!;
     u.scale(dpr, dpr);
     o.scale(dpr, dpr);
-    drawUnder(u, view, colors);
-    drawOver(o, view, colors, route);
+    drawUnder(u, view, colors, map);
+    drawOver(o, view, colors, map, route);
     return { under, over, px, pxH };
-  }, [size, height, extent, cx, cy, colors, route, dpr]);
+  }, [size, height, extent, cx, cy, colors, route, dpr, map]);
 
   /** Rain layer resolution: one texel per CSS pixel. */
   const res = size || 1;

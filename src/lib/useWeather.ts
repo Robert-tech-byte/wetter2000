@@ -5,6 +5,7 @@ import {
   fetchEnsemble,
   fetchFoehn,
   fetchHiresModels,
+  setBypassCache,
   fetchAifs,
   fetchEuEnsemble,
   type CurrentObservation,
@@ -54,8 +55,10 @@ export function useWeather() {
     aifs: empty,
   });
 
-  const load = useCallback(async () => {
+  /** fresh: ignore cached answers (button „Aktualisieren“); timed reloads may use the cache. */
+  const load = useCallback(async (fresh = false) => {
     setState((s) => ({ ...s, loading: true }));
+    setBypassCache(fresh);
     const [ecmwf, hires, eps, current, foehn, euEps, aifs] = await Promise.allSettled([
       fetchEcmwf(),
       fetchHiresModels(),
@@ -65,6 +68,7 @@ export function useWeather() {
       fetchEuEnsemble(),
       fetchAifs(),
     ]);
+    setBypassCache(false);
     setState({
       loading: false,
       updatedAt: new Date(),
@@ -80,9 +84,9 @@ export function useWeather() {
 
   useEffect(() => {
     load();
-    const id = setInterval(load, REFRESH_MS);
+    const id = setInterval(() => load(false), REFRESH_MS);
     return () => clearInterval(id);
   }, [load]);
 
-  return { ...state, reload: load };
+  return { ...state, reload: () => load(true) };
 }

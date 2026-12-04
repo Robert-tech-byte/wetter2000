@@ -1,4 +1,3 @@
-import data from '../data/basemap.json';
 import { toKm, type Km, type LatLon } from './geo';
 
 /**
@@ -17,18 +16,46 @@ interface RawBasemap {
   workplaces?: { name: string; lat: number; lon: number }[];
 }
 
-const raw = data as unknown as RawBasemap;
 const proj = (lines: LatLon[][]) => lines.map((l) => l.map(toKm));
 
-export const BASEMAP = {
-  city: proj(raw.city),
-  isar: proj(raw.isar),
-  lakes: proj(raw.lakes),
-  motorways: raw.motorways.map((m) => ({ ref: m.ref, lines: proj(m.lines) })),
-  roads: proj(raw.roads ?? []),
-  places: raw.places.map((p) => ({ name: p.name, at: toKm([p.lat, p.lon]) as Km })),
-  suburbs: (raw.suburbs ?? []).map((p) => ({ name: p.name, at: toKm([p.lat, p.lon]) as Km })),
-};
+export interface Basemap {
+  city: Km[][];
+  isar: Km[][];
+  lakes: Km[][];
+  motorways: { ref: string; lines: Km[][] }[];
+  roads: Km[][];
+  places: { name: string; at: Km }[];
+  suburbs: { name: string; at: Km }[];
+}
+
+function build(raw: RawBasemap): Basemap {
+  return {
+    city: proj(raw.city),
+    isar: proj(raw.isar),
+    lakes: proj(raw.lakes),
+    motorways: raw.motorways.map((m) => ({ ref: m.ref, lines: proj(m.lines) })),
+    roads: proj(raw.roads ?? []),
+    places: raw.places.map((p) => ({ name: p.name, at: toKm([p.lat, p.lon]) as Km })),
+    suburbs: (raw.suburbs ?? []).map((p) => ({ name: p.name, at: toKm([p.lat, p.lon]) as Km })),
+  };
+}
+
+let loaded: Basemap | null = null;
+let pending: Promise<Basemap> | null = null;
+
+/**
+ * The map geometry (about 200 kB) is a separate chunk, loaded only when a map is drawn,
+ * so it does not delay the first screen.
+ */
+export function loadBasemap(): Promise<Basemap> {
+  if (loaded) return Promise.resolve(loaded);
+  pending ??= import('../data/basemap.json').then((m) => (loaded = build(m.default as unknown as RawBasemap)));
+  return pending;
+}
+
+export const basemapNow = () => loaded;
+
+const EMPTY: Basemap = { city: [], isar: [], lakes: [], motorways: [], roads: [], places: [], suburbs: [] };
 
 export interface Workplace {
   id: string;
@@ -40,21 +67,17 @@ export interface Workplace {
   approx: boolean;
 }
 
-/** U-Bahn stations used as workplaces for the commute check. */
-export const WORKPLACES: Workplace[] = (() => {
-  const fromData = new Map((raw.workplaces ?? []).map((w) => [w.name, w]));
-  if (raw.anchor && !fromData.has('Schwanthalerhöhe')) fromData.set('Schwanthalerhöhe', { ...raw.anchor, name: 'Schwanthalerhöhe' });
-  const fallback: Record<string, [number, number]> = {
-    Schwanthalerhöhe: [48.1336, 11.5403],
-    Westfriedhof: [48.1584, 11.5306],
-    Universität: [48.1504, 11.5811],
-  };
-  return Object.entries(fallback).map(([name, [lat, lon]]) => {
-    const d = fromData.get(name);
-    const p = d ? { lat: d.lat, lon: d.lon } : { lat, lon };
-    return { id: name.toLowerCase(), name, ...p, at: toKm([p.lat, p.lon]), approx: !d };
-  });
-})();
+/**
+ * U-Bahn stations used as workplaces for the commute check, positions from OpenStreetMap
+ * (same values as "workplaces" in src/data/basemap.json; a test keeps both in sync).
+ */
+export const WORKPLACES: Workplace[] = (
+  [
+    ['Schwanthalerhöhe', 48.13378, 11.54106],
+    ['Westfriedhof', 48.17038, 11.52846],
+    ['Universität', 48.15035, 11.58114],
+  ] as const
+).map(([name, lat, lon]) => ({ id: name.toLowerCase(), name, lat, lon, at: toKm([lat, lon]), approx: false }));
 
 export interface MapColors {
   land: string;
@@ -93,14 +116,15 @@ function trace(ctx: CanvasRenderingContext2D, line: Km[], px: (p: Km) => [number
 }
 
 /** Layer below the rain: land, lakes, city area, motorways. */
-export function drawUnder(ctx: CanvasRenderingContext2D, view: View, c: MapColors) {
+export function drawUnder(ctx: CanvasRenderingContext2D, view: View, c: MapColors, BASEMAP: Basemap | null) {
   const px = projector(view);
   ctx.fillStyle = c.land;
   ctx.fillRect(0, 0, view.size, view.height ?? view.size);
+  const map = BASEMAP ?? EMPTY;
 
   ctx.fillStyle = c.water;
   ctx.beginPath();
-  for (const lake of BASEMAP.lakes) {
+  for (const lake of map.lakes) {
     trace(ctx, lake, px);
     ctx.closePath();
   }
@@ -108,7 +132,7 @@ export function drawUnder(ctx: CanvasRenderingContext2D, view: View, c: MapColor
 
   ctx.fillStyle = c.city;
   ctx.beginPath();
-  for (const ring of BASEMAP.city) {
+  for (const ring of map.city) {
     trace(ctx, ring, px);
     ctx.closePath();
   }
@@ -121,18 +145,19 @@ export function drawUnder(ctx: CanvasRenderingContext2D, view: View, c: MapColor
     ctx.strokeStyle = c.road;
     ctx.lineWidth = 1.1;
     ctx.beginPath();
-    for (const l of BASEMAP.roads) trace(ctx, l, px);
+    for (const l of map.roads) trace(ctx, l, px);
     ctx.stroke();
   }
   ctx.strokeStyle = c.road;
   ctx.lineWidth = zoomed ? 2.4 : view.size > 500 ? 1.4 : 1.1;
   ctx.beginPath();
-  for (const m of BASEMAP.motorways) for (const l of m.lines) trace(ctx, l, px);
+  for (const m of map.motorways) for (const l of m.lines) trace(ctx, l, px);
   ctx.stroke();
 }
 
 /** Layer above the rain: Isar, city outline, distance rings, places. Keeps orientation readable. */
-export function drawOver(ctx: CanvasRenderingContext2D, view: View, c: MapColors, route?: Km[] | null) {
+export function drawOver(ctx: CanvasRenderingContext2D, view: View, c: MapColors, BASEMAP: Basemap | null, route?: Km[] | null) {
+  const map = BASEMAP ?? EMPTY;
   const px = projector(view);
   const scale = view.size / (2 * view.extent);
   const small = view.size < 420;
@@ -142,14 +167,14 @@ export function drawOver(ctx: CanvasRenderingContext2D, view: View, c: MapColors
   ctx.strokeStyle = c.river;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  for (const l of BASEMAP.isar) trace(ctx, l, px);
+  for (const l of map.isar) trace(ctx, l, px);
   ctx.stroke();
 
   ctx.strokeStyle = c.strong;
   ctx.globalAlpha = 0.6;
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  for (const ring of BASEMAP.city) {
+  for (const ring of map.city) {
     trace(ctx, ring, px);
     ctx.closePath();
   }
@@ -220,7 +245,7 @@ export function drawOver(ctx: CanvasRenderingContext2D, view: View, c: MapColors
   ctx.strokeStyle = c.land;
   ctx.stroke();
   label('München', cx + 8, cy + 4, 600, small ? 11 : 13, c.strong, true);
-  for (const p of BASEMAP.places) {
+  for (const p of map.places) {
     const [x, y] = px(p.at);
     if (x < 0 || y < 0 || x > view.size || y > (view.height ?? view.size)) continue;
     if (!label(p.name, x + 4, y + 3, 500, small ? 9 : 11, c.label)) continue;
@@ -231,7 +256,7 @@ export function drawOver(ctx: CanvasRenderingContext2D, view: View, c: MapColors
   }
 
   if (view.extent <= 25) {
-    for (const p of BASEMAP.suburbs) {
+    for (const p of map.suburbs) {
       const [x, y] = px(p.at);
       if (x < 10 || y < 10 || x > view.size - 10 || y > (view.height ?? view.size) - 10) continue;
       ctx.textAlign = 'center';

@@ -575,6 +575,8 @@ export function Days({
             <DayChart
               points={hours}
               nowKey={x.date === today ? nowKey : undefined}
+              day={{ hi: x.hi, lo: x.lo }}
+              curveFrom={a && hires ? "models" : "model"}
             />
             {a ? (
               <Certainty day={a} />

@@ -6,7 +6,50 @@ const OPEN_METEO = 'https://api.open-meteo.com/v1/forecast';
 const OPEN_METEO_ENSEMBLE = 'https://ensemble-api.open-meteo.com/v1/ensemble';
 const BRIGHT_SKY = 'https://api.brightsky.dev';
 
+/** Open-Meteo answers are kept for this long (per browser tab) to spare the shared quota. */
+const CACHE_MS = 15 * 60 * 1000;
+const CACHE_PREFIX = 'w2k:';
+let bypassCache = false;
+
+/** The next loads ignore the cache (the user pressed „Aktualisieren“). */
+export function setBypassCache(v: boolean) {
+  bypassCache = v;
+}
+
+function cacheGet<T>(url: string): T | null {
+  try {
+    const raw = sessionStorage.getItem(CACHE_PREFIX + url);
+    if (!raw) return null;
+    const { t, v } = JSON.parse(raw) as { t: number; v: T };
+    return Date.now() - t < CACHE_MS ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function cachePut(url: string, v: unknown) {
+  try {
+    sessionStorage.setItem(CACHE_PREFIX + url, JSON.stringify({ t: Date.now(), v }));
+  } catch {
+    /* storage full or blocked: just don't cache */
+  }
+}
+
+class HttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 async function getJson<T>(url: string, retries = 2): Promise<T> {
+  const cacheable = url.includes('open-meteo.com');
+  if (cacheable && !bypassCache) {
+    const hit = cacheGet<T>(url);
+    if (hit) return hit;
+  }
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
@@ -19,11 +62,15 @@ async function getJson<T>(url: string, retries = 2): Promise<T> {
         } catch {
           /* ignore */
         }
-        throw new Error(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`);
+        throw new HttpError(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`, res.status);
       }
-      return (await res.json()) as T;
+      const data = (await res.json()) as T;
+      if (cacheable) cachePut(url, data);
+      return data;
     } catch (err) {
       lastError = err;
+      // A 4xx answer (e.g. 429 "limit exceeded", 400 bad request) will not change on retry.
+      if (err instanceof HttpError && err.status >= 400 && err.status < 500) break;
       if (attempt < retries) await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
     }
   }

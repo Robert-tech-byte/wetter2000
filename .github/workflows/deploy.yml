@@ -4,9 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  # Refresh the Europe pressure map every 6 hours (after the ECMWF runs).
+  # Refresh trend and pressure data every 6 hours (after the ECMWF runs). GitHub drops many
+  # scheduled runs under load (observed: 1–2 of 4 per day), so a second, offset schedule
+  # gives each slot a second chance; extra runs only rebuild the same page.
   schedule:
     - cron: '17 */6 * * *'
+    - cron: '47 1-23/6 * * *'
 
 permissions:
   contents: read
@@ -15,7 +18,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:

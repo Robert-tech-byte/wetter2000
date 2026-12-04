@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { fmt0 } from '../lib/format';
 import { localHourKey } from '../lib/time';
 import type { EcmwfForecast } from '../lib/api';
 import { cloudColor, nextDays, trendSummary, type TrendData } from '../lib/trend';
@@ -15,7 +16,7 @@ const H = RT + RH + 30;
 const WEEKDAY = new Intl.DateTimeFormat('de-DE', { weekday: 'short', timeZone: 'UTC' });
 const wd = (date: string) => WEEKDAY.format(new Date(`${date}T00:00:00Z`)).replace('.', '').slice(0, 2);
 const isWeekend = (date: string) => [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
-const num = (v: number) => String(Math.round(v)).replace('-', '−');
+const num = (v: number) => fmt0(v);
 const mmText = (v: number) => (v >= 10 ? String(Math.round(v)) : v.toFixed(1).replace('.', ','));
 
 function openDay(date: string) {
@@ -44,6 +45,14 @@ export function Trend14({ data, ecmwf }: { data: TrendData | null; ecmwf?: Ecmwf
     return m;
   }, [ecmwf]);
   if (days.length < 7) return null;
+  // Age of the ensemble data (built by the deploy workflow); shown so stale data is visible.
+  const gen = data?.generated ? Date.parse(data.generated.replace(/Z$/, ':00Z')) : NaN;
+  const stand = Number.isFinite(gen)
+    ? {
+        text: new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }).format(gen) + ' Uhr',
+        old: Date.now() - gen > 12 * 3600_000,
+      }
+    : null;
 
   const n = days.length;
   const step = W / n;
@@ -175,6 +184,7 @@ export function Trend14({ data, ecmwf }: { data: TrendData | null; ecmwf?: Ecmwf
           </span>
         )}
         <span>H = heute</span>
+        {stand && <span className={stand.old ? 't-stand old' : 't-stand'}>Stand {stand.text}{stand.old ? ' (älter als 12 Std.)' : ''}</span>}
       </p>
     </section>
   );

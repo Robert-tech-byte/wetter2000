@@ -7,7 +7,7 @@
   --line: #dce3ea;
   --accent: #2364d2;
   --brand: #0f2d4a;
-  --link: #1c7c8c;
+  --link: #1a7887; /* Isar, one step darker for 4.5:1 text contrast */
   --cta-bg: #0f2d4a;
   --cta-fg: #f3f6f8;
   --signal: #f2b33d;
@@ -1337,7 +1337,8 @@ table.mini small {
   border-radius: 12px;
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
 }
-.masthead p {
+.masthead p,
+.masthead h1 {
   margin: 0;
 }
 .masthead-name {
@@ -1538,7 +1539,7 @@ table.mini small {
 
 /* 15 Tage (Konzept B, nach Dieter Rams) */
 :root {
-  --t-max: #d9480f;
+  --t-max: #c2410c;
   --t-min: #1c64d2;
 }
 @media (prefers-color-scheme: dark) {
@@ -1841,4 +1842,60 @@ table.mini small {
 /* The faint skyline would sit behind the action buttons in the instrument header. */
 .instrument .masthead-skyline {
   display: none;
+}
+
+/* Day's high/low of the row when the hourly curve misses it (late forecast days). */
+.day-chart .day-mark {
+  stroke: var(--fg);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.55;
+}
+.day-chart .day-mark-val {
+  font-weight: 600;
+}
+.t-stand.old {
+  color: var(--mid);
+}
+
+/* --- Zweispaltig ab 900 px (Handy bleibt einspaltig) --- */
+.app > .col {
+  display: contents;
+}
+@media (min-width: 900px) {
+  .app {
+    max-width: 1120px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 40px;
+    align-items: start;
+  }
+  .app > .col {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    align-content: start;
+  }
+  .app > .about {
+    grid-column: 1 / -1;
+  }
+  .instrument .masthead-in,
+  .ins-now-in {
+    max-width: 1120px;
+  }
+  .ins-now-in {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 40px;
+    align-items: center;
+  }
+  .ins-now-in > .now,
+  .ins-now-in > .loading {
+    grid-row: 1 / span 2;
+  }
+  .ins-now-in > .commute-cta,
+  .ins-now-in > .ins-actions {
+    grid-column: 2;
+  }
+  .ins-now {
+    padding-top: 22px;
+  }
 }

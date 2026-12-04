@@ -24,6 +24,19 @@ export function Hourly({ hires, ecmwf, radar, currentTemp }: Props) {
   );
   const list = useRef<HTMLOListElement>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // Keyboard: the strip is one tab stop; arrow keys move between hours (roving tabindex).
+  const [focusIdx, setFocusIdx] = useState(0);
+  const onKey = (e: React.KeyboardEvent<HTMLOListElement>) => {
+    const keys: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, Home: -1e9, End: 1e9 };
+    if (!(e.key in keys)) return;
+    e.preventDefault();
+    const btns = list.current?.querySelectorAll<HTMLButtonElement>('li > button');
+    if (!btns?.length) return;
+    const next = Math.max(0, Math.min(btns.length - 1, focusIdx + keys[e.key]));
+    setFocusIdx(next);
+    btns[next].focus();
+    btns[next].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
   // Visible share and position of the strip, for the scroll indicator.
   const [view, setView] = useState({ size: 1, pos: 0 });
   const measure = useCallback(() => {
@@ -49,13 +62,15 @@ export function Hourly({ hires, ecmwf, radar, currentTemp }: Props) {
       className={`hourly ${scrollable && view.pos > 0.01 ? 'more-left' : ''} ${scrollable && view.pos < 0.99 ? 'more-right' : ''}`}
       aria-label="Die nächsten 12 Stunden"
     >
-      <ol className="hours" tabIndex={0} ref={list} onScroll={measure}>
-        {cards.map((c) => {
+      <ol className="hours" ref={list} onScroll={measure} onKeyDown={onKey} aria-label="Stunden, mit Pfeiltasten wechseln">
+        {cards.map((c, ci) => {
           const wet = (c.rainProbability ?? 0) >= 0.5 || (c.rainMm ?? 0) >= 0.1;
           return (
             <li key={c.time} className={`${c.source === 'radar' ? 'now' : ''} ${wet ? 'wet' : ''}`}>
               <button
                 type="button"
+                tabIndex={ci === focusIdx ? 0 : -1}
+                onFocus={() => setFocusIdx(ci)}
                 aria-pressed={selected === c.time}
                 aria-controls="hour-detail"
                 onClick={() => setSelected((s) => (s === c.time ? null : c.time))}
