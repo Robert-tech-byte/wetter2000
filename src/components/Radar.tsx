@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fmt1 } from '../lib/format';
 import { nowcastSentence } from '../lib/nowcast';
-import { MAP_MIN_RATE, pointRateAt, rainCss, RAIN_STOPS, type RadarData } from '../lib/radar';
+import { gridPosOf, MAP_MIN_RATE, pointRateAt, rainCss, RAIN_STOPS, type RadarData } from '../lib/radar';
+import { toKm } from '../lib/geo';
 import { clock } from '../lib/time';
 import { RadarCanvas } from './RadarCanvas';
 import { RadarZoom } from './RadarZoom';
@@ -29,6 +30,40 @@ export function Radar({ data, error, route }: { data: RadarData | null; error: s
   const reduce = useReducedMotion();
   const dialog = useRef<HTMLDialogElement>(null);
   const userMoved = useRef(false);
+  // „Mein Standort“: only kept in memory for this visit, never stored or sent anywhere.
+  const [me, setMe] = useState<Km | null>(null);
+  const [locMsg, setLocMsg] = useState<string | null>(null);
+  const pos = useMemo(() => (data && me ? gridPosOf(data, me) : null), [data, me]);
+  const locate = () => {
+    if (me) {
+      setMe(null);
+      setLocMsg(null);
+      return;
+    }
+    if (!('geolocation' in navigator)) {
+      setLocMsg('Dieser Browser kann den Standort nicht bestimmen.');
+      return;
+    }
+    setLocMsg('Standort wird bestimmt …');
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        const km = toKm([p.coords.latitude, p.coords.longitude]);
+        if (Math.hypot(km[0], km[1]) > 75) {
+          setLocMsg('Dein Standort liegt außerhalb des Radarausschnitts um München.');
+          return;
+        }
+        setMe(km);
+        setLocMsg(null);
+      },
+      (e) =>
+        setLocMsg(
+          e.code === e.PERMISSION_DENIED
+            ? 'Standort nicht freigegeben. In den Browser-Einstellungen erlauben, dann erneut tippen.'
+            : 'Standort konnte nicht bestimmt werden.',
+        ),
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+    );
+  };
 
   // Start at the latest observation whenever new data arrives (unless the user is scrubbing).
   useEffect(() => {
@@ -62,8 +97,8 @@ export function Radar({ data, error, route }: { data: RadarData | null; error: s
     if (!data) return [];
     return Array.from({ length: 13 }, (_, i) => data.latestIndex + i)
       .filter((k) => k < data.frames.length)
-      .map((k) => pointRateAt(data, k));
-  }, [data]);
+      .map((k) => pointRateAt(data, k, pos ?? undefined));
+  }, [data, pos]);
   const stripMax = Math.max(1, ...strip);
 
   const frameInfo = useMemo(() => {
@@ -117,6 +152,20 @@ export function Radar({ data, error, route }: { data: RadarData | null; error: s
       <output className={frameInfo.forecast ? 'forecast' : ''}>
         {frameInfo.time} <span>{frameInfo.tag}</span>
       </output>
+      <button
+        type="button"
+        className={me ? 'round locate on' : 'round locate'}
+        onClick={locate}
+        aria-pressed={!!me}
+        aria-label={me ? 'Mein Standort ausblenden' : 'Mein Standort im Radar zeigen'}
+        title={me ? 'Mein Standort ausblenden' : 'Mein Standort'}
+      >
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="3.2" fill="currentColor" />
+          <circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+        </svg>
+      </button>
     </div>
   );
 
@@ -124,15 +173,19 @@ export function Radar({ data, error, route }: { data: RadarData | null; error: s
     <div className="radar">
       {/* Overview: ±15 km wide, ±12 km high (just beyond the 10 km ring) to save height. */}
       <button type="button" className="radar-frame wide" onClick={() => setLarge(true)} aria-label="Radar groß anzeigen">
-        <RadarCanvas data={data} t={t} extent={15} extentY={12} route={route} label="Regenradar München" />
+        <RadarCanvas data={data} t={t} extent={15} extentY={12} route={route} marker={me} label="Regenradar München" />
         {!data && <span className="radar-loading">Radar wird geladen …</span>}
       </button>
       {controls}
+      {locMsg && <p className="note loc-msg" role="status">{locMsg}</p>}
 
       {/* Sentence and the next 60 minutes below the map, so the map itself starts higher. */}
       {data && (
         <div className="rainline">
-          <p className="rain-sentence">{nowcastSentence(data)}</p>
+          <p className="rain-sentence">
+            {pos && <span className="at-me">An deinem Standort: </span>}
+            {nowcastSentence(data, pos ?? undefined)}
+          </p>
           <div className="strip" aria-hidden="true">
             {strip.map((v, i) => (
               <i
@@ -164,7 +217,7 @@ export function Radar({ data, error, route }: { data: RadarData | null; error: s
           </button>
         </div>
         {large && (
-          <RadarZoom data={data} t={t} route={route} />
+          <RadarZoom data={data} t={t} route={route} marker={me} />
         )}
         {controls}
         <Legend />

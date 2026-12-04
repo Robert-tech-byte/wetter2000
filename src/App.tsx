@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { About } from './components/About';
 import { Logo, Skyline } from './components/Logo';
 import { Commute, CommuteButton } from './components/Commute';
@@ -6,6 +6,7 @@ import type { Km } from './lib/geo';
 import { Days } from './components/Days';
 import { Hourly } from './components/Hourly';
 import { NowHead, NowMore } from './components/Now';
+import { TodayLine } from './components/TodayLine';
 import { GrowelaPanel } from './components/Growela';
 import { Radar } from './components/Radar';
 import { usePressure } from './lib/usePressure';
@@ -13,6 +14,7 @@ import { useTrend } from './lib/useTrend';
 import { Trend14 } from './components/Trend14';
 import { useRadar } from './lib/useRadar';
 import { useWeather } from './lib/useWeather';
+import { PULL_TRIGGER, usePullToRefresh } from './lib/usePullToRefresh';
 
 export default function App() {
   const w = useWeather();
@@ -27,6 +29,16 @@ export default function App() {
     w.reload();
     radar.reload();
   };
+  // Spinner stays visible after a pull until the data have arrived.
+  const [pulled, setPulled] = useState(false);
+  const pull = usePullToRefresh(() => {
+    setPulled(true);
+    reload();
+  }, w.loading);
+  useEffect(() => {
+    if (!w.loading) setPulled(false);
+  }, [w.loading]);
+  const ptrBusy = pulled && w.loading;
   const stand = w.updatedAt ? w.updatedAt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : null;
   const errors = [
     w.ecmwf.error && 'Vorhersage',
@@ -37,6 +49,15 @@ export default function App() {
   return (
     <>
     {/* Brand bar (blue): logo, claim, refresh. */}
+    <div
+      className={pull > 0 || ptrBusy ? 'ptr on' : 'ptr'}
+      style={{ transform: `translate(-50%, ${ptrBusy ? 12 : Math.round(pull - 48)}px)` }}
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 20 20" className={ptrBusy ? 'spin' : undefined} style={{ transform: ptrBusy ? undefined : `rotate(${Math.round((pull / PULL_TRIGGER) * 270)}deg)` }}>
+        <path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5v3.6h-3.6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
     <header className="masthead instrument">
       <Skyline />
       <div className="masthead-in">
@@ -61,9 +82,21 @@ export default function App() {
         </div>
       </div>
     </header>
+    {w.offlineDataAt && (
+      <p className="offline-bar" role="status">
+        Keine Verbindung oder sehr langsam: gezeigt werden gespeicherte Daten von{' '}
+        {w.offlineDataAt.toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} Uhr.
+      </p>
+    )}
     {/* Current reading and all actions directly below the brand bar, on the page background. */}
     <section className="ins-now" aria-label="Jetzt">
       <div className="ins-now-in">
+        <TodayLine
+          hires={w.hires.data}
+          ecmwf={w.ecmwf.data}
+          radar={radar.data}
+          currentTemp={w.current.data?.weather.temperature ?? w.ecmwf.data?.current?.temperature_2m ?? null}
+        />
         {w.loading && !w.updatedAt ? (
           <div className="loading" aria-live="polite">
             Lade Wetterdaten …

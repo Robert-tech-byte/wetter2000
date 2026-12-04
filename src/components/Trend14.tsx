@@ -20,10 +20,17 @@ const num = (v: number) => fmt0(v);
 const mmText = (v: number) => (v >= 10 ? String(Math.round(v)) : v.toFixed(1).replace('.', ','));
 
 function openDay(date: string) {
-  const el = document.getElementById(`day-${date}`) as HTMLDetailsElement | null;
-  if (!el) return;
-  el.open = true;
-  el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  const go = () => {
+    const el = document.getElementById(`day-${date}`) as HTMLDetailsElement | null;
+    if (!el) return false;
+    el.open = true;
+    el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+    return true;
+  };
+  if (go()) return;
+  // Later days are folded away in the day list: unfold, then open after the next render.
+  window.dispatchEvent(new Event('w2k:show-all-days'));
+  requestAnimationFrame(() => requestAnimationFrame(() => go()));
 }
 
 /**

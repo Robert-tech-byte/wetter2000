@@ -6,6 +6,7 @@ import {
   fetchFoehn,
   fetchHiresModels,
   setBypassCache,
+  takeOfflineDataAt,
   fetchAifs,
   fetchEuEnsemble,
   type CurrentObservation,
@@ -23,6 +24,8 @@ export interface Loadable<T> {
 export interface WeatherState {
   loading: boolean;
   updatedAt: Date | null;
+  /** Set when the network was unreachable and stored answers were shown: their time. */
+  offlineDataAt: Date | null;
   ecmwf: Loadable<EcmwfForecast>;
   hires: Loadable<MemberSet>;
   eps: Loadable<MemberSet>;
@@ -46,6 +49,7 @@ export function useWeather() {
   const [state, setState] = useState<WeatherState>({
     loading: true,
     updatedAt: null,
+    offlineDataAt: null,
     ecmwf: empty,
     hires: empty,
     eps: empty,
@@ -69,9 +73,11 @@ export function useWeather() {
       fetchAifs(),
     ]);
     setBypassCache(false);
+    const offline = takeOfflineDataAt();
     setState({
       loading: false,
-      updatedAt: new Date(),
+      updatedAt: offline ? new Date(offline) : new Date(),
+      offlineDataAt: offline ? new Date(offline) : null,
       ecmwf: settle(ecmwf),
       hires: settle(hires),
       eps: settle(eps),

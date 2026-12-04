@@ -16,6 +16,19 @@ export function About({ updatedAt, loading, onReload }: { updatedAt: Date | null
       <details className="fold">
         <summary>Quellen &amp; Methode</summary>
         <div className="prose">
+          <h3>Der Satz ganz oben</h3>
+          <p>
+            Fasst die nächsten 24 Stunden zusammen: ob und wann Regen, Schneeregen oder Schnee kommt oder aufhört (die
+            erste Stunde aus dem Radar-Nowcast, danach Median der 7 Modelle; nass ab 0,1 mm oder 50 % der Modelle;
+            Schnee bis 0,5 °C, Schneeregen bis 2 °C), Frost in der Nacht (20 bis 8 Uhr) und Böen ab 50 km/h.
+          </p>
+          <h3>Bedienung</h3>
+          <p>
+            Ganz oben nach unten ziehen lädt alle Daten neu, ebenso ↻. Antworten von Open-Meteo werden 15 Minuten
+            zwischengespeichert. Die App startet auch ohne Netz mit den zuletzt geladenen Daten; ein Hinweis nennt dann
+            deren Uhrzeit. „Mein Standort“ im Radar fragt einmal nach dem Standort, nutzt ihn nur in diesem Besuch und
+            speichert ihn nicht.
+          </p>
           <h3>Tendenz</h3>
           <p>
             Der Pfeil neben der Temperatur vergleicht den aktuellen Messwert der DWD-Station München-Stadt mit dem Wert

@@ -10,6 +10,15 @@ const BRIGHT_SKY = 'https://api.brightsky.dev';
 const CACHE_MS = 15 * 60 * 1000;
 const CACHE_PREFIX = 'w2k:';
 let bypassCache = false;
+/** Oldest time (ms) of an answer the service worker served from its store (offline), or null. */
+let offlineDataAt: number | null = null;
+
+/** Returns and clears the age marker of offline answers since the last call. */
+export function takeOfflineDataAt(): number | null {
+  const v = offlineDataAt;
+  offlineDataAt = null;
+  return v;
+}
 
 /** The next loads ignore the cache (the user pressed „Aktualisieren“). */
 export function setBypassCache(v: boolean) {
@@ -64,6 +73,8 @@ async function getJson<T>(url: string, retries = 2): Promise<T> {
         }
         throw new HttpError(`HTTP ${res.status}${detail ? `: ${detail}` : ''}`, res.status);
       }
+      const stored = Number(res.headers.get('x-w2k-cached-at'));
+      if (stored > 0) offlineDataAt = Math.min(offlineDataAt ?? stored, stored);
       const data = (await res.json()) as T;
       if (cacheable) cachePut(url, data);
       return data;

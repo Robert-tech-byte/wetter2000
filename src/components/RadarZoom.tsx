@@ -42,6 +42,7 @@ interface Props {
   data: RadarData | null;
   t: number;
   route?: Km[] | null;
+  marker?: Km | null;
 }
 
 interface Gesture {
@@ -55,7 +56,7 @@ interface Gesture {
  * During a gesture the drawn image is moved with a CSS transform (instant feedback); when the
  * gesture ends the map and radar are redrawn sharply for the new view.
  */
-export function RadarZoom({ data, t, route }: Props) {
+export function RadarZoom({ data, t, route, marker }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<ZoomView>(HOME);
   const [g, setG] = useState<Gesture | null>(null);
@@ -168,6 +169,7 @@ export function RadarZoom({ data, t, route }: Props) {
             extent={view.extent}
             center={[view.cx, view.cy]}
             route={route}
+            marker={marker}
             label="Regenradar München und Umland, groß, zoombar"
           />
         </div>

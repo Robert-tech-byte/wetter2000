@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+const DAY = new Intl.DateTimeFormat('de-DE', { weekday: 'short', timeZone: 'UTC' });
 import type { EcmwfForecast, MemberSet } from '../lib/api';
 import { fmt0, fmt1 } from '../lib/format';
 import { compass, hourDetail, nextHours, type HourCard } from '../lib/hourly';
@@ -15,11 +17,11 @@ interface Props {
   currentTemp: number | null;
 }
 
-/** Horizontally scrollable 12-hour forecast (model median, first hour from the radar nowcast). */
+/** Horizontally scrollable 24-hour forecast (model median, first hour from the radar nowcast). */
 export function Hourly({ hires, ecmwf, radar, currentTemp }: Props) {
   const nowKey = localHourKey();
   const cards = useMemo(
-    () => (hires ? nextHours(hires, nowKey, ecmwf, radar, currentTemp) : []),
+    () => (hires ? nextHours(hires, nowKey, ecmwf, radar, currentTemp, 24) : []),
     [hires, nowKey, ecmwf, radar, currentTemp],
   );
   const list = useRef<HTMLOListElement>(null);
@@ -60,13 +62,19 @@ export function Hourly({ hires, ecmwf, radar, currentTemp }: Props) {
   return (
     <section
       className={`hourly ${scrollable && view.pos > 0.01 ? 'more-left' : ''} ${scrollable && view.pos < 0.99 ? 'more-right' : ''}`}
-      aria-label="Die nächsten 12 Stunden"
+      aria-label="Die nächsten 24 Stunden"
     >
       <ol className="hours" ref={list} onScroll={measure} onKeyDown={onKey} aria-label="Stunden, mit Pfeiltasten wechseln">
         {cards.map((c, ci) => {
           const wet = (c.rainProbability ?? 0) >= 0.5 || (c.rainMm ?? 0) >= 0.1;
           return (
-            <li key={c.time} className={`${c.source === 'radar' ? 'now' : ''} ${wet ? 'wet' : ''}`}>
+            <Fragment key={c.time}>
+            {ci > 0 && c.time.slice(11, 13) === '00' && (
+              <li className="day-sep" aria-hidden="true">
+                <span>{DAY.format(new Date(`${c.time.slice(0, 10)}T12:00:00Z`))}</span>
+              </li>
+            )}
+            <li className={`${c.source === 'radar' ? 'now' : ''} ${wet ? 'wet' : ''}`}>
               <button
                 type="button"
                 tabIndex={ci === focusIdx ? 0 : -1}
@@ -84,6 +92,7 @@ export function Hourly({ hires, ecmwf, radar, currentTemp }: Props) {
                 <span className="h-mm">{(c.rainMm ?? 0) >= 0.05 ? `${fmt1(c.rainMm)} mm` : ''}</span>
               </button>
             </li>
+            </Fragment>
           );
         })}
       </ol>

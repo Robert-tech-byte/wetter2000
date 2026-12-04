@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { basemapNow, drawOver, drawUnder, loadBasemap, type MapColors, type View } from '../lib/basemap';
+import { basemapNow, drawOver, drawUnder, loadBasemap, projector, type MapColors, type View } from '../lib/basemap';
 import type { Km } from '../lib/geo';
 import { kmToGrid, LUT_STEPS, RAIN_LUT, smooth, type RadarData } from '../lib/radar';
 import { useThemeColors } from '../lib/useThemeColors';
@@ -18,6 +18,8 @@ interface Props {
   center?: Km;
   label: string;
   route?: Km[] | null;
+  /** The user's position (km from Munich), drawn as a dot. */
+  marker?: Km | null;
   /**
    * soft: rain rate interpolated smoothly between the 1-km radar cells (no visible blocks).
    * softer: additionally a light 3×3 blur over neighbouring cells.
@@ -38,7 +40,7 @@ const LUT_MAX = RAIN_LUT.length / 4 - 1;
  * Draws the map and the DWD radar. Every screen pixel looks up its exact position in the radar
  * grid (no seams) and reads the rain rate interpolated between the surrounding 1-km cells.
  */
-export function RadarCanvas({ data, t, extent, extentY = extent, center, label, route, softness = 'soft' }: Props) {
+export function RadarCanvas({ data, t, extent, extentY = extent, center, label, route, marker, softness = 'soft' }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const theme = useThemeColors();
   const [size, setSize] = useState(0);
@@ -173,7 +175,24 @@ export function RadarCanvas({ data, t, extent, extentY = extent, center, label, 
       ctx.restore();
     }
     ctx.drawImage(layers.over, 0, 0);
-  }, [data, lookup, layers, t, rainCanvas, res, resH, softness]);
+    if (marker) {
+      const [mx, my] = projector({ size, height, extent, cx, cy })(marker);
+      ctx.save();
+      ctx.scale(canvas.width / size, canvas.height / height);
+      ctx.beginPath();
+      ctx.arc(mx, my, 11, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(35, 100, 210, 0.18)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(mx, my, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#2364d2';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.restore();
+    }
+  }, [data, lookup, layers, t, rainCanvas, res, resH, softness, marker, size, height, extent, cx, cy]);
 
   return <canvas ref={ref} className="radar-canvas" role="img" aria-label={label} />;
 }

@@ -3,11 +3,11 @@ import { intensityText, pointRateAt, type RadarData } from './radar';
 import { clock } from './time';
 
 /** Plain-language summary of the next 60 minutes at the city centre. */
-export function nowcastSentence(data: RadarData): string {
+export function nowcastSentence(data: RadarData, pos?: { row: number; col: number }): string {
   const start = data.latestIndex;
   const rates = data.frames.slice(start, start + 13).map((_, i) => ({
     ts: data.frames[start + i].timestamp,
-    v: pointRateAt(data, start + i),
+    v: pointRateAt(data, start + i, pos),
   }));
   if (!rates.length) return '';
   const now = rates[0].v;

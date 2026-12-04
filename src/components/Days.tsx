@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import type { PressureData } from "../lib/pressure";
 import type { FoehnSeries } from "../lib/api";
 import { analyzeFoehn, type FoehnDay } from "../lib/foehn";
@@ -49,6 +49,8 @@ interface Props {
 
 /** An ensemble day counts only if enough runs cover it. */
 const MIN_EPS_RUNS = 10;
+/** Days shown before „weitere Tage“. */
+const DAYS_FIRST = 7;
 const level = (v: number | null): ConfidenceLevel | null =>
   v == null ? null : v >= 0.8 ? 3 : v >= 0.5 ? 2 : 1;
 const WORD: Record<ConfidenceLevel, string> = {
@@ -429,6 +431,14 @@ export function Days({
 }: Props) {
   const nowKey = localHourKey();
   const today = nowKey.slice(0, 10);
+  // First week visible, the rest on request (also opened when the 15-day chart asks for a later day).
+  const [showAll, setShowAll] = useState(false);
+  const [legend, setLegend] = useState(false);
+  useEffect(() => {
+    const on = () => setShowAll(true);
+    window.addEventListener("w2k:show-all-days", on);
+    return () => window.removeEventListener("w2k:show-all-days", on);
+  }, []);
 
   const agreement = useMemo(
     () =>
@@ -490,10 +500,35 @@ export function Days({
 
   return (
     <section className="block" aria-labelledby="days-title">
-      <h2 id="days-title" className="block-title">
-        Tage
-      </h2>
+      <div className="days-head">
+        <h2 id="days-title" className="block-title">
+          Tage
+        </h2>
+        <button
+          type="button"
+          className="link-btn"
+          aria-expanded={legend}
+          aria-controls="dots-legend"
+          onClick={() => setLegend((v) => !v)}
+        >
+          Was bedeuten die Punkte?
+        </button>
+      </div>
+      {legend && (
+        <div id="dots-legend" className="dots-legend">
+          <p>
+            <ConfidenceDots level={3} /> sicher · <ConfidenceDots level={2} /> ziemlich sicher ·{" "}
+            <ConfidenceDots level={1} /> unsicher
+          </p>
+          <p className="note">
+            Wie einig sich die Wettermodelle bei Temperatur (±1,5 °C) und Regen sind; es zählt der schwächere Wert.
+            Heute bis übermorgen 7 Modelle, danach 40 Läufe von ICON-EU, ab etwa Tag 6 nur noch zwei Modelle (kleine
+            „2“). Antippen eines Tages zeigt die Begründung.
+          </p>
+        </div>
+      )}
       {days.map((x, k) => {
+        if (k >= DAYS_FIRST && !showAll) return null;
         const a =
           k < AGREEMENT_DAYS
             ? (agreement.find((g) => g.date === x.date) ?? null)
@@ -604,6 +639,11 @@ export function Days({
           </DayRow>
         );
       })}
+      {days.length > DAYS_FIRST && (
+        <button type="button" className="more-days" aria-expanded={showAll} onClick={() => setShowAll((v) => !v)}>
+          {showAll ? "Weniger Tage" : `${days.length - DAYS_FIRST} weitere Tage`}
+        </button>
+      )}
     </section>
   );
 }

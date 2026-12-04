@@ -119,8 +119,18 @@ export function kmToGrid(cornersKm: Km[], rows: number, cols: number) {
   };
 }
 
-/** Rate at the city centre (3×3 km mean), interpolated between frames at fractional index t. */
-export function pointRateAt(data: RadarData, t: number): number {
+/** Grid position (row, col) of a point in km from Munich, or null if outside the radar grid. */
+export function gridPosOf(data: RadarData, at: Km): { row: number; col: number } | null {
+  const [row, col] = kmToGrid(data.cornersKm, data.rows, data.cols)(at[0], at[1]);
+  if (row < 1 || col < 1 || row > data.rows - 2 || col > data.cols - 2) return null;
+  return { row, col };
+}
+
+/**
+ * Rate (3×3 km mean) at the city centre or at `pos`, interpolated between frames at
+ * fractional index t.
+ */
+export function pointRateAt(data: RadarData, t: number, pos: { row: number; col: number } = data.position): number {
   const k = Math.max(0, Math.min(data.frames.length - 1, Math.floor(t)));
   const k1 = Math.min(data.frames.length - 1, k + 1);
   const f = t - k;
@@ -129,7 +139,7 @@ export function pointRateAt(data: RadarData, t: number): number {
     let n = 0;
     for (let dr = -1; dr <= 1; dr++)
       for (let dc = -1; dc <= 1; dc++) {
-        sum += sample(rate, data.rows, data.cols, data.position.row + dr, data.position.col + dc);
+        sum += sample(rate, data.rows, data.cols, pos.row + dr, pos.col + dc);
         n++;
       }
     return sum / n;
