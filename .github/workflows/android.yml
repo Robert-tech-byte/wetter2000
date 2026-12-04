@@ -1,0 +1,45 @@
+name: Android widget
+
+# Builds the Android home-screen widget app and publishes the APK as the release
+# "widget-latest" (download link in the app's info section).
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build APK
+        working-directory: android
+        run: gradle --no-daemon assembleDebug
+      - name: Rename
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk wetter2000-widget.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wetter2000-widget
+          path: wetter2000-widget.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: widget-latest
+          name: Wetter2000 Android-Widget
+          body: |
+            Android-Widget für Wetter2000. APK herunterladen und installieren (Installation aus
+            unbekannten Quellen erlauben), dann auf dem Startbildschirm lange drücken → Widgets → Wetter2000.
+          files: wetter2000-widget.apk
+          make_latest: false

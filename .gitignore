@@ -6,3 +6,7 @@ dist
 public/pressure.json
 __pycache__/
 public/trend.json
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

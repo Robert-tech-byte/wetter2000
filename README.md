@@ -22,6 +22,11 @@ Open-Meteo-Antworten werden 15 Minuten im Browser zwischengespeichert (pro Tab),
 
 Parameter (Toleranz, Schwellen, Modellliste) stehen in [`src/lib/config.ts`](src/lib/config.ts).
 
+## Widget
+
+- **iOS:** `public/widget/Wetter2000.js`, ein Skript für die App „Scriptable“ (veröffentlicht unter `…/wetter2000/widget/Wetter2000.js`). Zeigt Temperatur der DWD-Station mit Wetter, Hoch/Tief (ECMWF) und den Regen der nächsten Stunde (DWD-Radar, Bright Sky); ohne Netz die letzte Antwort.
+- **Android:** `android/`, kleine App mit Widget (Kotlin, ohne Zusatzbibliotheken, Android 8+). Der Workflow „Android widget“ baut die APK und legt sie als Release `widget-latest` ab. Signiert mit einem Debug-Schlüssel, der bei jedem Bau neu entsteht: Für ein Update die alte Version vorher deinstallieren (ein fester Schlüssel als GitHub-Secret würde das beheben).
+
 ## Marke
 
 - **Logo:** Münchner Skyline (Frauenkirche, Olympiaturm) mit dezenter Zugspitze im Wettersteingebirge, auf Tiefblau. Quelle: `scripts/brand/logo.cjs` (`node scripts/brand/logo.cjs <ordner>` erzeugt `icon.svg`), App-Icons per `node scripts/brand/app-icons.cjs <ordner> public` (benötigt Playwright).

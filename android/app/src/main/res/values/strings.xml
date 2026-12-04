@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wetter2000</string>
+    <string name="widget_description">Temperatur, Hoch/Tief und Regen der nächsten Stunde für München</string>
+</resources>

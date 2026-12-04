@@ -29,6 +29,27 @@ export function About({ updatedAt, loading, onReload }: { updatedAt: Date | null
             deren Uhrzeit. „Mein Standort“ im Radar fragt einmal nach dem Standort, nutzt ihn nur in diesem Besuch und
             speichert ihn nicht.
           </p>
+          <h3>Widget für den Startbildschirm</h3>
+          <p>
+            Zeigt Temperatur mit Wetter, Hoch/Tief und den Regen der nächsten Stunde; Tippen öffnet Wetter2000.
+          </p>
+          <p>
+            <b>iPhone:</b> kostenlose App „Scriptable“ installieren, dort ein neues Skript anlegen und den Inhalt von{' '}
+            <a href={`${import.meta.env.BASE_URL}widget/Wetter2000.js`} target="_blank" rel="noreferrer">
+              Wetter2000.js
+            </a>{' '}
+            einfügen. Dann auf dem Startbildschirm ein Scriptable-Widget hinzufügen und als Skript „Wetter2000“ wählen.
+            iOS aktualisiert Widgets etwa alle 15 bis 30 Minuten.
+          </p>
+          <p>
+            <b>Android:</b>{' '}
+            <a href="https://github.com/Robert-tech-byte/wetter2000/releases/download/widget-latest/wetter2000-widget.apk" target="_blank" rel="noreferrer">
+              Wetter2000-Widget (APK)
+            </a>{' '}
+            herunterladen und installieren (Installation aus dieser Quelle erlauben). Dann auf dem Startbildschirm lange
+            drücken, Widgets, Wetter2000. Android aktualisiert alle 30 Minuten. Bei einer neuen Version die alte vorher
+            deinstallieren.
+          </p>
           <h3>Tendenz</h3>
           <p>
             Der Pfeil neben der Temperatur vergleicht den aktuellen Messwert der DWD-Station München-Stadt mit dem Wert
